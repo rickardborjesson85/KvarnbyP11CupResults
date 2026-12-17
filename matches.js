@@ -44,6 +44,12 @@ window.MATCH_CONFIG = {
       baseUrl: "https://sodertaljeopen.cupmanager.net/rest/results_api/call",
       tournamentId: 74326859,
       teamIds: [77287026, 86729611]
+    },
+    {
+      name: "Lund 2027",
+      baseUrl: "https://lundaspelenbasketball.cupmanager.net/rest/results_api/call",
+      tournamentId: 77141077,
+      teamIds: [88313142, 88546425]
     }
   ]
 };
