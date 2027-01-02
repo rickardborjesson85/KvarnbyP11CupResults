@@ -763,6 +763,8 @@
     let homeFlag = '';
     let awayFlag = '';
     let matchDate = null;
+    let matchResult = null;
+    let matchFeedStats = null;
 
     // Build entity lookup for href resolution
     const entityMap = {};
@@ -784,6 +786,9 @@
     for (const [key, val] of Object.entries(responses)) {
       const entity = val.entity;
       if (!entity) continue;
+
+      if (entity.__typename === 'MatchResult') matchResult = entity;
+      if (entity.__typename === 'MatchFeed$EventStatistics') matchFeedStats = entity;
 
       // Match start time for date display
       if (/^Match\(\{id:\d+\}\)$/.test(key) && entity.__typename === 'Match') {
@@ -849,13 +854,24 @@
       }
     }
 
-    let finalHome = 0, finalAway = 0;
+    let eventFinalHome = 0, eventFinalAway = 0;
     for (const g of goals) {
-      if (g.homeScore > finalHome) finalHome = g.homeScore;
-      if (g.awayScore > finalAway) finalAway = g.awayScore;
+      if (g.homeScore > eventFinalHome) eventFinalHome = g.homeScore;
+      if (g.awayScore > eventFinalAway) eventFinalAway = g.awayScore;
     }
 
-    const periodScores = computePeriodScores(goals);
+    const periodScores = computePeriodScores(goals, matchFeedStats?.periods);
+    const statsFinal = Object.values(periodScores).reduce((score, period) => ({
+      home: score.home + period.home,
+      away: score.away + period.away,
+    }), { home: 0, away: 0 });
+    const finalHome = Number.isFinite(matchResult?.homeGoals)
+      ? matchResult.homeGoals
+      : goals.length ? eventFinalHome : statsFinal.home;
+    const finalAway = Number.isFinite(matchResult?.awayGoals)
+      ? matchResult.awayGoals
+      : goals.length ? eventFinalAway : statsFinal.away;
+
     const periodFouls  = computePeriodFouls(fouls);
     const statsFromApi = parseStatistics(responses);
     const homeStats = statsFromApi?.homeStats
@@ -868,7 +884,19 @@
     return { homeTeamName, awayTeamName, homeFlag, awayFlag, finalHome, finalAway, periodScores, periodFouls, homeStats, awayStats, matchDate, homeEvents, awayEvents };
   }
 
-  function computePeriodScores(goals) {
+  function computePeriodScores(goals, statisticsPeriods = []) {
+    if (!goals.length) {
+      const periods = {};
+      for (const period of statisticsPeriods) {
+        if (period.period == null) continue;
+        periods[period.period] = {
+          home: period.home?.goals ?? 0,
+          away: period.away?.goals ?? 0,
+        };
+      }
+      return periods;
+    }
+
     const sorted = [...goals].sort((a, b) => a.time - b.time);
     const periods = {};
     for (const g of sorted) {
